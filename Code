@@ -1,0 +1,81 @@
+import gradio as gr
+import time
+
+# -------------------------
+# Stopwatch State
+# -------------------------
+running = False
+start_time = 0.0
+paused_elapsed_ms = 0
+
+# -------------------------
+# Core Functions
+# -------------------------
+def start():
+    global running, start_time, paused_elapsed_ms
+    if not running:
+        start_time = time.perf_counter() - (paused_elapsed_ms / 1000.0)
+        running = True
+    return get_time()
+
+def pause():
+    global running, paused_elapsed_ms
+    if running:
+        paused_elapsed_ms = int((time.perf_counter() - start_time) * 1000)
+        running = False
+    return get_time()
+
+def reset():
+    global running, paused_elapsed_ms, start_time
+    running = False
+    paused_elapsed_ms = 0
+    start_time = time.perf_counter()
+    return get_time()
+
+def get_time():
+    if running:
+        elapsed_ms = int((time.perf_counter() - start_time) * 1000)
+    else:
+        elapsed_ms = int(paused_elapsed_ms)
+
+    total_seconds = elapsed_ms // 1000
+    mins = (total_seconds % 3600) // 60
+    secs = total_seconds % 60
+    millis = (elapsed_ms % 1000) // 10  # centiseconds (2-digit)
+
+    return f"{mins:02}:{secs:02}.{millis:02}"
+
+# -------------------------
+# Gradio UI
+# -------------------------
+css = """
+#time-display { 
+    font-size: 100px; 
+    font-weight: 700; 
+    text-align: center; 
+    color: #e9eef2; 
+    padding: 20px; 
+}
+.buttons { display:flex; justify-content:center; gap:22px; margin-top:10px; }
+.button-circle { border-radius: 50% !important; width:80px !important; height:80px !important; }
+#start { background: #1ca3ff; color: white; border: none; }
+#pause, #reset { background: #2a2a2a; color: #cfcfcf; border: none; }
+"""
+
+with gr.Blocks(css=css) as demo:
+    with gr.Column():
+        output = gr.Label(value="00:00.00", elem_id="time-display", label="")
+        with gr.Row(elem_id="buttons", elem_classes="buttons"):
+            btn_start = gr.Button("▶", elem_id="start", elem_classes="button-circle")
+            btn_pause = gr.Button("⏸", elem_id="pause", elem_classes="button-circle")
+            btn_reset = gr.Button("↺", elem_id="reset", elem_classes="button-circle")
+
+        btn_start.click(start, None, output)
+        btn_pause.click(pause, None, output)
+        btn_reset.click(reset, None, output)
+
+        # Timer refresh every 50 ms
+        timer = gr.Timer(0.05)
+        timer.tick(get_time, None, output)
+
+demo.launch()
